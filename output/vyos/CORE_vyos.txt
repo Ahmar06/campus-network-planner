@@ -1,0 +1,69 @@
+# ===== CORE (VyOS 1.4, router-on-a-stick with VLAN sub-interfaces) =====
+# Login: vyos / vyos. Phir 'configure' likhein aur neeche ki lines paste karein.
+set system host-name CORE
+set interfaces ethernet eth0 description 'to EDGE'
+set interfaces ethernet eth0 address 10.255.0.2/30
+set interfaces ethernet eth1 description 'trunk to ACC1'
+set interfaces ethernet eth2 description 'trunk to ACC2'
+set interfaces ethernet eth1 vif 10 description CS
+set interfaces ethernet eth1 vif 10 address 10.10.0.1/24
+set interfaces ethernet eth1 vif 20 description Admin
+set interfaces ethernet eth1 vif 20 address 10.10.3.1/26
+set interfaces ethernet eth1 vif 30 description Library
+set interfaces ethernet eth1 vif 30 address 10.10.2.1/25
+set interfaces ethernet eth2 vif 40 description Labs
+set interfaces ethernet eth2 vif 40 address 10.10.2.129/25
+set interfaces ethernet eth2 vif 50 description Hostel
+set interfaces ethernet eth2 vif 50 address 10.10.1.1/24
+set service dhcp-server shared-network-name CS subnet 10.10.0.0/24 subnet-id 1
+set service dhcp-server shared-network-name CS subnet 10.10.0.0/24 option default-router 10.10.0.1
+set service dhcp-server shared-network-name CS subnet 10.10.0.0/24 option name-server 8.8.8.8
+set service dhcp-server shared-network-name CS subnet 10.10.0.0/24 lease 86400
+set service dhcp-server shared-network-name CS subnet 10.10.0.0/24 range 0 start 10.10.0.2
+set service dhcp-server shared-network-name CS subnet 10.10.0.0/24 range 0 stop 10.10.0.254
+set service dhcp-server shared-network-name Admin subnet 10.10.3.0/26 subnet-id 2
+set service dhcp-server shared-network-name Admin subnet 10.10.3.0/26 option default-router 10.10.3.1
+set service dhcp-server shared-network-name Admin subnet 10.10.3.0/26 option name-server 8.8.8.8
+set service dhcp-server shared-network-name Admin subnet 10.10.3.0/26 lease 86400
+set service dhcp-server shared-network-name Admin subnet 10.10.3.0/26 range 0 start 10.10.3.2
+set service dhcp-server shared-network-name Admin subnet 10.10.3.0/26 range 0 stop 10.10.3.62
+set service dhcp-server shared-network-name Library subnet 10.10.2.0/25 subnet-id 3
+set service dhcp-server shared-network-name Library subnet 10.10.2.0/25 option default-router 10.10.2.1
+set service dhcp-server shared-network-name Library subnet 10.10.2.0/25 option name-server 8.8.8.8
+set service dhcp-server shared-network-name Library subnet 10.10.2.0/25 lease 86400
+set service dhcp-server shared-network-name Library subnet 10.10.2.0/25 range 0 start 10.10.2.2
+set service dhcp-server shared-network-name Library subnet 10.10.2.0/25 range 0 stop 10.10.2.126
+set service dhcp-server shared-network-name Labs subnet 10.10.2.128/25 subnet-id 4
+set service dhcp-server shared-network-name Labs subnet 10.10.2.128/25 option default-router 10.10.2.129
+set service dhcp-server shared-network-name Labs subnet 10.10.2.128/25 option name-server 8.8.8.8
+set service dhcp-server shared-network-name Labs subnet 10.10.2.128/25 lease 86400
+set service dhcp-server shared-network-name Labs subnet 10.10.2.128/25 range 0 start 10.10.2.130
+set service dhcp-server shared-network-name Labs subnet 10.10.2.128/25 range 0 stop 10.10.2.254
+set service dhcp-server shared-network-name Hostel subnet 10.10.1.0/24 subnet-id 5
+set service dhcp-server shared-network-name Hostel subnet 10.10.1.0/24 option default-router 10.10.1.1
+set service dhcp-server shared-network-name Hostel subnet 10.10.1.0/24 option name-server 8.8.8.8
+set service dhcp-server shared-network-name Hostel subnet 10.10.1.0/24 lease 86400
+set service dhcp-server shared-network-name Hostel subnet 10.10.1.0/24 range 0 start 10.10.1.2
+set service dhcp-server shared-network-name Hostel subnet 10.10.1.0/24 range 0 stop 10.10.1.254
+set firewall ipv4 forward filter rule 10 action drop
+set firewall ipv4 forward filter rule 10 description 'Library to Admin blocked'
+set firewall ipv4 forward filter rule 10 source address 10.10.2.0/25
+set firewall ipv4 forward filter rule 10 destination address 10.10.3.0/26
+set firewall ipv4 forward filter rule 20 action drop
+set firewall ipv4 forward filter rule 20 description 'Hostel to Admin blocked'
+set firewall ipv4 forward filter rule 20 source address 10.10.1.0/24
+set firewall ipv4 forward filter rule 20 destination address 10.10.3.0/26
+set firewall ipv4 forward filter rule 30 action drop
+set firewall ipv4 forward filter rule 30 description 'Hostel to Labs blocked'
+set firewall ipv4 forward filter rule 30 source address 10.10.1.0/24
+set firewall ipv4 forward filter rule 30 destination address 10.10.2.128/25
+set protocols ospf parameters router-id 2.2.2.2
+set protocols ospf area 0 network 10.10.0.0/16
+set protocols ospf area 0 network 10.255.0.0/30
+set protocols ospf interface eth1.10 passive
+set protocols ospf interface eth1.20 passive
+set protocols ospf interface eth1.30 passive
+set protocols ospf interface eth2.40 passive
+set protocols ospf interface eth2.50 passive
+commit
+save

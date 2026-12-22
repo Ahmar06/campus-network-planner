@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Campus Network Simulator</title>
+<meta name="claude:search" content="Interactive campus network simulator with an internet edge router, a core router, two access switches and five department PCs. Animated packets show DHCP, ping, NAT and access-list blocks that can be switched on or off per department pair with tick boxes, with a Wireshark-style packet log, a capacity plan table whose users and bandwidth numbers can be edited live to recompute subnets and link speeds (a JSON box stays in sync both ways), and a small bandwidth calculator. Similar to a simplified Packet Tracer or GNS3 view.">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--tx:#14202b;--mu:#566574;--bd:#d5dce3;--ln:#8d9bab;--icmp:#2563eb;--rep:#16a34a;--dh:#d97706;--er:#dc2626;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e141a;--card:#161e27;--tx:#e5eaf0;--mu:#9aa8b6;--bd:#2a3541;--ln:#5d6b7a;--icmp:#60a5fa;--rep:#4ade80;--dh:#fbbf24;--er:#f87171}}
+:root[data-theme="dark"]{--bg:#0e141a;--card:#161e27;--tx:#e5eaf0;--mu:#9aa8b6;--bd:#2a3541;--ln:#5d6b7a;--icmp:#60a5fa;--rep:#4ade80;--dh:#fbbf24;--er:#f87171}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}
+h1{font:700 26px/1.2 Georgia,"Times New Roman",serif;margin:8px 0 4px}
+h2{font:700 19px/1.3 Georgia,serif;margin:26px 0 8px}
+.mu{color:var(--mu);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:12px}
+svg{width:100%;height:auto;display:block}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mu);gap:2px}
+select,input,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:6px 10px}
+button{cursor:pointer;background:var(--icmp);color:#fff;border-color:var(--icmp)}
+button.alt{background:var(--bg);color:var(--tx);border-color:var(--bd)}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:2px solid var(--icmp);outline-offset:2px}
+.scroll{overflow:auto;max-height:270px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--bd);white-space:nowrap}
+th{position:sticky;top:0;background:var(--card)}
+tr.icmp td:first-child{border-left:4px solid var(--icmp)}
+tr.dhcp td:first-child{border-left:4px solid var(--dh)}
+tr.nat td:first-child{border-left:4px solid var(--rep)}
+tr.drop td{color:var(--er);font-weight:600}
+tr.drop td:first-child{border-left:4px solid var(--er)}
+.node{fill:var(--card);stroke-width:2}
+.t{fill:var(--tx);font:600 13px "Segoe UI",sans-serif;text-anchor:middle}
+.s{fill:var(--mu);font:11px "Segoe UI",sans-serif;text-anchor:middle}
+.cg{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mu);margin:4px 2px}
+.cg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+.res{font-weight:600}
+#pol input{padding:0;width:18px;height:18px;accent-color:var(--er)}
+#pol td,#pol th{text-align:center}
+#cap input{width:76px;padding:3px 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Campus Network Simulator</h1>
+<p class="mu">First, assign DHCP to all PCs, then run ping and watch the packets move through the topology.</p>
+<div class="card">
+<svg id="svg" viewBox="0 0 760 410" role="img" aria-label="Campus topology: Internet, EDGE, CORE, two access switches and five PCs"></svg>
+<div class="cg"><span><i style="background:var(--dh)"></i>DHCP</span><span><i style="background:var(--icmp)"></i>Ping request</span><span><i style="background:var(--rep)"></i>Ping reply</span><span><i style="background:var(--er)"></i>ACL block</span></div>
+</div>
+<div class="card ctl">
+<label>From<select id="src"></select></label>
+<label>To<select id="dst"></select></label>
+<button id="bPing">Ping</button>
+<button id="bDhcp" class="alt">All PCs: DHCP</button>
+<button id="bAcl" class="alt">Hostel to Admin test</button>
+<button id="bClr" class="alt">Clear the log</button>
+</div>
+<h2>Block / Unblock policy</h2>
+<div class="card tw"><table id="pol"></table><p class="mu" style="margin:8px 4px 2px">"Checking the box blocks traffic from the 'From' department to the 'To' department. Uncheck it to allow."</p></div>
+<div class="card scroll" id="logbox"><table id="log"><thead><tr><th>No.</th><th>Time</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Info</th></tr></thead><tbody></tbody></table></div>
+
+<h2>Capacity plan</h2>
+<div class="card tw"><table id="cap"><thead><tr><th>Dept</th><th>VLAN</th><th>Users</th><th>Mbps/user</th><th>Concurrency</th><th>Port Mbps</th><th>Peak Mbps</th><th>Uplink</th><th>Util</th><th>Oversub</th><th>Subnet</th><th>Gateway</th><th>Usable hosts</th><th>Switch</th></tr></thead><tbody></tbody></table>
+<div class="ctl" style="margin-top:8px"><label>Growth %<input id="gg" type="number" value="25" min="0"></label><label>Max utilisation %<input id="gu" type="number" value="70" min="10" max="100"></label><label>Max oversub (x:1)<input id="go" type="number" value="20" min="1"></label><label>Internet share %<input id="gi" type="number" value="40" min="1" max="100"></label><button id="bRst" class="alt">Reset</button></div>
+<p class="mu" id="tot" aria-live="polite" style="margin:8px 4px 2px"></p>
+<p class="mu" style="margin:8px 4px 2px">Peak = users x Mbps x concurrency x (1 + growth).</p>
+<textarea id="jx" rows="12" spellcheck="false" style="width:100%;font:12px monospace;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:6px" aria-label="departments.json"></textarea>
+<p id="srv" class="mu" aria-live="polite" style="margin:4px 2px"></p>
+<!-- <p id="jerr" role="alert" style="color:var(--er);margin:4px 2px;min-height:1.2em"></p> -->
+<button id="bCp" class="alt" style="margin-top:6px">Copy JSON</button></div>
+
+<h2>Bandwidth calculator</h2>
+<div class="card ctl">
+<label>Users<input id="cu" type="number" min="1" value="120"></label>
+<label>Mbps per user<input id="cm" type="number" min="0.1" step="0.1" value="2"></label>
+<label>Concurrency (0-1)<input id="cc" type="number" min="0.1" max="1" step="0.05" value="0.7"></label>
+<div class="res" id="cr" aria-live="polite"></div>
+</div>
+</div>
+<script>
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const D=[
+{n:'CS',v:10,u:120,m:2,cc:.7,pt:100,sw:'ACC1',x:90,c:'#3b82f6'},
+{n:'Admin',v:20,u:40,m:3,cc:.6,pt:100,sw:'ACC1',x:200,c:'#a855f7'},
+{n:'Library',v:30,u:60,m:2,cc:.5,pt:100,sw:'ACC1',x:310,c:'#14b8a6'},
+{n:'Labs',v:40,u:100,m:4,cc:.8,pt:100,sw:'ACC2',x:480,c:'#f59e0b'},
+{n:'Hostel',v:50,u:200,m:1.5,cc:.7,pt:100,sw:'ACC2',x:640,c:'#ec4899'}];
+const N={NET:{x:380,y:30,t:'Internet',s:'8.8.8.8'},EDGE:{x:380,y:96,t:'EDGE',s:'NAT + OSPF'},CORE:{x:380,y:174,t:'CORE',s:'Inter-VLAN + DHCP'},ACC1:{x:200,y:258,t:'ACC1',s:'switch'},ACC2:{x:560,y:258,t:'ACC2',s:'switch'}};
+const up={ACC1:'CORE',ACC2:'CORE',CORE:'EDGE',EDGE:'NET'},ip={};
+D.forEach(d=>{N[d.n]={x:d.x,y:356,t:d.n,s:'VLAN '+d.v,pc:d};up[d.n]=d.sw});
+const svg=$('svg'),mk=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+for(const k in up)mk('line',{x1:N[k].x,y1:N[k].y,x2:N[up[k]].x,y2:N[up[k]].y,stroke:'var(--ln)','stroke-width':2});
+for(const k in N){const n=N[k],w=n.pc?96:100;
+const r=mk('rect',{x:n.x-w/2,y:n.y-24,width:w,height:48,rx:8,class:'node',stroke:n.pc?n.pc.c:'var(--ln)'});
+mk('text',{x:n.x,y:n.y-3,class:'t'}).textContent=n.t;
+const s=mk('text',{x:n.x,y:n.y+14,class:'s'});s.textContent=n.s;if(n.pc)s.id='ip-'+k}
+const toCore=i=>{const a=[i];while(a[a.length-1]!=='CORE')a.push(up[a[a.length-1]]);return a};
+const route=(s,t)=>t==='NET'?[...toCore(s),'EDGE','NET']:[...toCore(s),...toCore(t).reverse().slice(1)];
+function hop(a,b,col){return new Promise(r=>{const c=mk('circle',{r:7,fill:col,stroke:'#fff','stroke-width':1.5}),A=N[a],B=N[b],s=performance.now();
+(function f(t){const k=Math.min(1,(t-s)/500);c.setAttribute('cx',A.x+(B.x-A.x)*k);c.setAttribute('cy',A.y+(B.y-A.y)*k);if(k<1)requestAnimationFrame(f);else{c.remove();r()}})(s)})}
+let n=0;const t0=performance.now(),tb=$('log').tBodies[0];
+function row(s,d,p,i,c){const tr=tb.insertRow();tr.className=c||'';[++n,((performance.now()-t0)/1000).toFixed(3),s,d,p,i].forEach(v=>tr.insertCell().textContent=v);$('logbox').scrollTop=1e6}
+async function send(path,col,s,d,p,i,o={}){row(s,d,p,i,o.c);
+for(let k=0;k<path.length-1;k++){await hop(path[k],path[k+1],col);const h=o.hook&&o.hook[path[k+1]];if(h)h();
+if(o.block&&path[k+1]==='CORE'){const x=mk('text',{x:N.CORE.x+62,y:N.CORE.y+8,fill:'var(--er)','font-size':30,'font-weight':700});x.textContent='X';await sleep(900);x.remove();return false}}
+return true}
+async function dhcp(id){const d=D.find(x=>x.n===id),p=toCore(id),r=[...p].reverse(),A='#d97706',o=d.gw.replace(/\d+$/,m=>+m+1),B='255.255.255.255';
+await send(p,A,'0.0.0.0',B,'DHCP','DHCP Discover - '+id,{c:'dhcp'});
+await send(r,A,d.gw,o,'DHCP','DHCP Offer - '+o+', gateway '+d.gw,{c:'dhcp'});
+await send(p,A,'0.0.0.0',B,'DHCP','DHCP Request - '+o,{c:'dhcp'});
+await send(r,A,d.gw,o,'DHCP','DHCP ACK - lease 24h',{c:'dhcp'});
+ip[id]=o;$('ip-'+id).textContent=o}
+const need=async i=>{if(!ip[i])await dhcp(i)};
+async function ping(s,t){await need(s);if(t!=='NET')await need(t);
+const a=ip[s],b=t==='NET'?'8.8.8.8':ip[t],p=route(s,t),block=!!pol[s+'>'+t];
+const hook=t==='NET'?{EDGE:()=>row('EDGE','8.8.8.8','NAT',a+' translated to 192.168.122.15 (masquerade)','nat')}:{};
+const ok=await send(p,'#2563eb',a,b,'ICMP','Echo (ping) request',{block,hook,c:'icmp'});
+if(!ok){row('CORE',a,'ICMP','Dropped by ACL: '+s+' to '+t+' is blocked','drop');return}
+await send([...p].reverse(),'#16a34a',b,a,'ICMP','Echo (ping) reply',{c:'icmp'})}
+const pol={'Hostel>Admin':1,'Hostel>Labs':1,'Library>Admin':1};
+$('pol').innerHTML='<thead><tr><th>From / To</th>'+D.map(d=>`<th>${d.n}</th>`).join('')+'</tr></thead><tbody>'+D.map(a=>`<tr><th>${a.n}</th>`+D.map(b=>a===b?'<td>-</td>':`<td><input type="checkbox" aria-label="Block ${a.n} to ${b.n}" data-k="${a.n}>${b.n}"${pol[a.n+'>'+b.n]?' checked':''}></td>`).join('')+'</tr>').join('')+'</tbody>';
+$('pol').onchange=e=>{pol[e.target.dataset.k]=e.target.checked?1:0;refresh()};
+let busy=false;const bt=['bPing','bDhcp','bAcl','bClr'];
+async function run(f){if(busy)return;busy=true;bt.forEach(b=>$(b).disabled=true);try{await f()}finally{busy=false;bt.forEach(b=>$(b).disabled=false)}}
+function fill(){const s=$('src').value,o=['NET',...D.map(d=>d.n)].filter(x=>x!==s),cur=$('dst').value;
+$('dst').innerHTML=o.map(x=>`<option value="${x}">${x==='NET'?'Internet (8.8.8.8)':x}</option>`).join('');if(o.includes(cur))$('dst').value=cur}
+$('src').innerHTML=D.map(d=>`<option>${d.n}</option>`).join('');fill();$('src').onchange=fill;
+$('bPing').onclick=()=>run(()=>ping($('src').value,$('dst').value));
+$('bDhcp').onclick=()=>run(async()=>{for(const d of D)if(!ip[d.n])await dhcp(d.n)});
+$('bAcl').onclick=()=>{$('src').value='Hostel';fill();$('dst').value='Admin';run(()=>ping('Hostel','Admin'))};
+$('bClr').onclick=()=>{tb.innerHTML='';n=0};
+const uplinks=[[100,'100M'],[1000,'1G'],[10000,'10G'],[40000,'40G']],link=p=>(uplinks.find(u=>p<=u[0]*G.ut)||uplinks[3])[1];
+const G={g:.25,ut:.7,mo:20,is:.4},SP=[100,1000,10000,40000],WS=[50,100,200,500,1000,2000,5000,10000],fm=m=>m>=1000?m/1000+'G':m+'M',pk=(a,x)=>a.find(s=>x<=s*G.ut)||a[a.length-1],ipAt=o=>`10.10.${o>>8&255}.${o&255}`,DF=D.map(d=>[d.u,d.m,d.cc,d.pt]),K=['u','m','cc','pt'];
+let over=false;
+const dn=n=>Object.keys(pol).filter(k=>pol[k]&&k.startsWith(n+'>')).map(k=>k.split('>')[1]);
+function recompute(){let cur=0,tp=0;over=false;
+D.forEach(d=>{d.bits=Math.max(2,(Math.ceil(d.u*(1+G.g))+2).toString(2).length);d.pre=32-d.bits;d.p=+(d.u*d.m*d.cc*(1+G.g)).toFixed(1);tp+=d.p;
+let s=pk(SP,d.p);while(d.u*d.pt/s>G.mo&&s<SP[3])s=SP[SP.indexOf(s)+1];d.s=s;d.os=+(d.u*d.pt/s).toFixed(1);d.ut=+(100*d.p/s).toFixed(1)});
+[...D].sort((a,b)=>a.pre-b.pre||a.v-b.v).forEach(d=>{const z=2**d.bits;if(cur%z)cur+=z-cur%z;d.net=ipAt(cur)+'/'+d.pre;d.gw=ipAt(cur+1);cur+=z});
+over=cur>65536;return[tp,pk(SP,tp),pk(WS,tp*G.is)]}
+function refresh(sk){const[tp,co,wa]=recompute();
+[...$('cap').tBodies[0].rows].forEach((r,i)=>{const d=D[i],o=r.querySelectorAll('.o');[d.p,fm(d.s),d.ut+'%',d.os+':1',d.net,d.gw,2**d.bits-2,d.sw].forEach((v,j)=>o[j].textContent=v)});
+$('tot').textContent=`Total peak ${tp.toFixed(1)} Mbps. Core/Edge link ${fm(co)}, Internet link ${fm(wa)}.`+(over?' Warning: 10.10.0.0/16 mein jagah khatam!':'');
+if(!sk)$('jx').value=JSON.stringify({campus:'Demo Campus',base_network:'10.10.0.0/16',edge_link:'10.255.0.0/30',dns:'8.8.8.8',growth:G.g,max_link_utilization:G.ut,max_oversubscription:G.mo,internet_share:G.is,departments:D.map(d=>({name:d.n,vlan:d.v,users:d.u,mbps_per_user:d.m,concurrency:d.cc,port_mbps:d.pt,switch:d.sw,...(dn(d.n).length?{deny_to:dn(d.n)}:{})}))},null,2);try{localStorage.setItem('campusCfg',$('jx').value)}catch(e){}if(srv)save();calc()}
+const clr=()=>{for(const k in ip)delete ip[k];D.forEach(d=>$('ip-'+d.n).textContent='VLAN '+d.v)};
+$('cap').tBodies[0].innerHTML=D.map((d,i)=>`<tr><td>${d.n}</td><td>${d.v}</td>`+K.map((k,j)=>`<td><input type="number" min="0.05" step="${[1,.1,.05,10][j]}" value="${d[k]}" data-i="${i}" data-k="${k}" aria-label="${d.n} ${k}"></td>`).join('')+'<td class="o"></td>'.repeat(8)+'</tr>').join('');
+$('cap').oninput=e=>{const t=e.target,d=D[t.dataset.i],v=parseFloat(t.value);if(!d||!(v>0))return;d[t.dataset.k]=t.dataset.k==='cc'?Math.min(1,v):v;clr();refresh()};
+[['gg','g',100],['gu','ut',100],['go','mo',1],['gi','is',100]].forEach(([i,k,s])=>$(i).oninput=()=>{const v=parseFloat($(i).value)/s;if(v>0){G[k]=v;clr();refresh()}});
+$('bRst').onclick=()=>{D.forEach((d,i)=>K.forEach((k,j)=>d[k]=DF[i][j]));Object.assign(G,{g:.25,ut:.7,mo:20,is:.4});for(const k in pol)delete pol[k];Object.assign(pol,{'Hostel>Admin':1,'Hostel>Labs':1,'Library>Admin':1});$('pol').querySelectorAll('input').forEach(c=>c.checked=!!pol[c.dataset.k]);$('gg').value=25;$('gu').value=70;$('go').value=20;$('gi').value=40;[...$('cap').querySelectorAll('input')].forEach(t=>t.value=D[t.dataset.i][t.dataset.k]);clr();refresh()};
+$('bCp').onclick=()=>{$('jx').select();try{document.execCommand('copy')}catch(e){}};
+let srv=false,tm=0;
+function save(){clearTimeout(tm);tm=setTimeout(async()=>{try{const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:$('jx').value}),j=await r.json();
+$('srv').textContent=j.ok?'Server mode: departments.json aur output/ configs khud update ho gaye ('+new Date().toLocaleTimeString()+')':'Save nahi hua: '+j.error}catch(e){$('srv').textContent='Server se rabta toot gaya. server.py chal raha hai?'}},400)}
+function syncUI(){[...$('cap').querySelectorAll('input')].forEach(t=>t.value=D[t.dataset.i][t.dataset.k]);$('gg').value=Math.round(G.g*100);$('gu').value=Math.round(G.ut*100);$('go').value=G.mo;$('gi').value=Math.round(G.is*100);$('pol').querySelectorAll('input').forEach(c=>c.checked=!!pol[c.dataset.k])}
+function applyJ(t){const E=m=>{$('jerr').textContent=m;return false},num=(v,lo,hi)=>typeof v==='number'&&v>=lo&&v<=hi;let j;
+try{j=JSON.parse(t)}catch(e){return E('JSON galat hai: '+e.message)}
+if(!j||!Array.isArray(j.departments))return E('"departments" ki list chahiye');
+for(const x of j.departments){if(!D.some(y=>y.n===x.name))return E('Naam nahi mila: '+x.name+' (CS, Admin, Library, Labs, Hostel)');
+if(!num(x.users,1,100000)||!num(x.mbps_per_user,.01,10000)||!num(x.concurrency,.01,1)||!num(x.port_mbps,1,100000))return E(x.name+': users, mbps_per_user, concurrency (0 se 1) aur port_mbps check karein')}
+j.departments.forEach(x=>{const d=D.find(y=>y.n===x.name);d.u=x.users;d.m=x.mbps_per_user;d.cc=x.concurrency;d.pt=x.port_mbps});
+[['growth','g',0,10],['max_link_utilization','ut',.1,1],['max_oversubscription','mo',1,1000],['internet_share','is',.01,1]].forEach(([a,k,lo,hi])=>{if(num(j[a],lo,hi))G[k]=j[a]});
+for(const k in pol)delete pol[k];
+j.departments.forEach(x=>(x.deny_to||[]).forEach(t=>{if(D.some(y=>y.n===t))pol[x.name+'>'+t]=1}));
+syncUI();clr();$('jerr').textContent='';refresh(true);return true}
+$('jx').oninput=()=>applyJ($('jx').value);
+let sv=null;try{sv=localStorage.getItem('campusCfg')}catch(e){}
+if(sv)$('jx').value=sv;
+if(!(sv&&applyJ(sv))){refresh();$('jerr').textContent=''}
+(async()=>{try{const r=await fetch('/api/config');if(!r.ok)return;const t=await r.text();JSON.parse(t);$('jx').value=t;if(applyJ(t)){srv=true;$('srv').textContent='Server mode: badlav departments.json mein khud save honge'}}catch(e){}})();
+function calc(){const p=$('cu').value*$('cm').value*$('cc').value*1.25;$('cr').textContent=isFinite(p)?`Peak ${p.toFixed(1)} Mbps, recommended uplink ${link(p)}`:''}
+['cu','cm','cc'].forEach(i=>$(i).oninput=calc);calc();
+</script>
+</body>
+</html>

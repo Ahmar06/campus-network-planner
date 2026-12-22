@@ -1,0 +1,17 @@
+# ===== EDGE (VyOS 1.4) =====
+# Login: vyos / vyos. Phir 'configure' likhein aur neeche ki lines paste karein.
+set system host-name EDGE
+set system name-server 8.8.8.8
+set interfaces ethernet eth0 description 'to NAT cloud'
+set interfaces ethernet eth0 address dhcp
+set interfaces ethernet eth1 description 'to CORE'
+set interfaces ethernet eth1 address 10.255.0.1/30
+set protocols static route 0.0.0.0/0 next-hop 192.168.122.1
+set nat source rule 100 outbound-interface name eth0
+set nat source rule 100 source address 10.10.0.0/16
+set nat source rule 100 translation address masquerade
+set protocols ospf parameters router-id 1.1.1.1
+set protocols ospf area 0 network 10.255.0.0/30
+set protocols ospf default-information originate
+commit
+save

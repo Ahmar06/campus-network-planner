@@ -1,0 +1,15 @@
+GNS3 built-in 'Ethernet switch' ki settings
+(switch pe right-click -> Configure -> Ports, phir har port ka Type aur VLAN set karein)
+
+ACC1:
+  Ethernet0 : Type = dot1q, VLAN = 1   (link to CORE eth1)
+  Ethernet1 : Type = access, VLAN = 10   (VPCS-CS)
+  Ethernet2 : Type = access, VLAN = 20   (VPCS-Admin)
+  Ethernet3 : Type = access, VLAN = 30   (VPCS-Library)
+
+ACC2:
+  Ethernet0 : Type = dot1q, VLAN = 1   (link to CORE eth2)
+  Ethernet1 : Type = access, VLAN = 40   (VPCS-Labs)
+  Ethernet2 : Type = access, VLAN = 50   (VPCS-Hostel)
+
+VyOS adapters: EDGE = 2 (eth0 NAT, eth1 CORE), CORE = 3 (eth0 EDGE, eth1 ACC1, eth2 ACC2)

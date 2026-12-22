@@ -1,0 +1,35 @@
+# VPCS commands (har VPCS ke console mein paste karein)
+
+# VPCS-CS  ->  ACC1 port, VLAN 10
+ip dhcp
+show ip
+ping 10.10.0.1
+ping 8.8.8.8
+
+# VPCS-Admin  ->  ACC1 port, VLAN 20
+ip dhcp
+show ip
+ping 10.10.3.1
+ping 8.8.8.8
+
+# VPCS-Library  ->  ACC1 port, VLAN 30
+ip dhcp
+show ip
+ping 10.10.2.1
+ping 8.8.8.8
+
+# VPCS-Labs  ->  ACC2 port, VLAN 40
+ip dhcp
+show ip
+ping 10.10.2.129
+ping 8.8.8.8
+
+# VPCS-Hostel  ->  ACC2 port, VLAN 50
+ip dhcp
+show ip
+ping 10.10.1.1
+ping 8.8.8.8
+
+# Inter-VLAN test: kisi bhi VPCS se dusre VLAN ke gateway ko ping karein:
+# CS=10.10.0.1, Admin=10.10.3.1, Library=10.10.2.1, Labs=10.10.2.129, Hostel=10.10.1.1
+# In ka ping FAIL hona chahiye (ACL block): Library to Admin, Hostel to Admin, Hostel to Labs

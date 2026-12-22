@@ -1,0 +1,64 @@
+{
+  "campus": "Demo Campus",
+  "base_network": "10.10.0.0/16",
+  "edge_link": "10.255.0.0/30",
+  "dns": "8.8.8.8",
+  "growth": 0.25,
+  "max_link_utilization": 0.7,
+  "max_oversubscription": 20,
+  "internet_share": 0.4,
+  "departments": [
+    {
+      "name": "CS",
+      "vlan": 10,
+      "users": 120,
+      "mbps_per_user": 2,
+      "concurrency": 0.7,
+      "port_mbps": 100,
+      "switch": "ACC1"
+    },
+    {
+      "name": "Admin",
+      "vlan": 20,
+      "users": 40,
+      "mbps_per_user": 3,
+      "concurrency": 0.6,
+      "port_mbps": 100,
+      "switch": "ACC1"
+    },
+    {
+      "name": "Library",
+      "vlan": 30,
+      "users": 60,
+      "mbps_per_user": 2,
+      "concurrency": 0.5,
+      "port_mbps": 100,
+      "switch": "ACC1",
+      "deny_to": [
+        "Admin"
+      ]
+    },
+    {
+      "name": "Labs",
+      "vlan": 40,
+      "users": 100,
+      "mbps_per_user": 4,
+      "concurrency": 0.8,
+      "port_mbps": 100,
+      "switch": "ACC2"
+    },
+    {
+      "name": "Hostel",
+      "vlan": 50,
+      "users": 200,
+      "mbps_per_user": 1.5,
+      "concurrency": 0.7,
+      "port_mbps": 100,
+      "switch": "ACC2",
+      "deny_to": [
+        "Admin",
+        "Labs"
+      ]
+    }
+  ]
+}
